@@ -1,32 +1,32 @@
-import requests
+from components.http_client import HTTPClient
+from components.data.rdap import RDAPClient
+from components.data.reputation import ReputationClient
 
-def fetch_url(url):
-    """
-    Send an HTTP GET request to the specified URL and return the response.
+import os
 
-    Args:
-        url (str): The target URL.
+def main() -> None:
+    domain = "ethanlemin.com"
 
-    Returns:
-        requests.Response | None: Response object on success, None on failure.
-    """
-    try:
-        response = requests.get(url)
-        response.raise_for_status()
-        return response
-    except requests.RequestException as e:
-        print(f"Request failed: {e}")
-        return None
+    google_api_key = os.getenv("GOOGLE_API")
 
+    http_client = HTTPClient(timeout=10.0)
+    rdap_client = RDAPClient(http_client)
+    reputation_client = ReputationClient(http_client, api_key=google_api_key)
 
-# Registration Data Access Protocol (RDAP) API URL
-rdap_api_url = 'https://rdap.verisign.com/com/v1/domain/'
+    # Fetch initial WHOIS/RDAP data
+    initial_data = rdap_client.lookup(domain)
+    if not initial_data:
+        print("Failed to fetch initial WHOIS data.")
+        return
 
-# REMOVE Input domain name
-domain = "ethanlemin.com"
+    # Fetch supplemental data if available
+    supplemental_data = rdap_client.supplemental_lookup(initial_data)
+    if not supplemental_data:
+        print("No supplemental WHOIS data found.")
+    else:
+        print(f"\nSupplemental Data:\n{supplemental_data}\n")
 
-initial_response = fetch_url(rdap_api_url + domain).json()
-supplemental_response = fetch_url(initial_response['links'][1]['value']).json()
+    print(f"\nInitial Data:\n{initial_data}\n")
 
-print(f"Initial\n {initial_response}\n")
-print(f"Supplmental\n {supplemental_response}\n")
+if __name__ == "__main__":
+    main()
