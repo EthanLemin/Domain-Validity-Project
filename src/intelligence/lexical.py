@@ -1,31 +1,60 @@
 from __future__ import annotations
 from typing import Any, Dict, Optional
 from dataclasses import dataclass
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
+from transformers import AutoTokenizer, AutoModel
 
 import os
 import json
 import numpy as np
 import torch
 import joblib
+import re
+from urllib.parse import urlparse
 
 MODEL_NAME = "amahdaouy/DomURLs_BERT"
 
-def normalize_domain(domain: str) -> str:
-    """
-    Normalize domain-like input:
-    - Strip scheme/path
-    - lowercase
-    - strip tailing dot
-    - convert IDN to punycode
-    """
-    d = (domain or "").strip().lower()
-    d = d.replace("http://", "").replace("https://", "").split("/")[0]
-    try:
-        d = d.encode("idna").decode("ascii")
-    except Exception:
-        pass
-    return d
+_DOMAIN_RE = re.compile(
+    r"^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$"
+)
+
+def normalize_domain(value) -> str:
+    if value is None:
+        return ""
+
+    # Handle floats/ints cleanly (0, -1, NaN)
+    if isinstance(value, (int, float)):
+        return ""
+
+    s = str(value).strip().lower()
+    if not s or s in {"nan", "none", "null", "-1", "0"}:
+        return ""
+
+    # Strip bytes-literal wrapper: b'example.com.'
+    if s.startswith("b'") and s.endswith("'"):
+        s = s[2:-1]
+
+    # If a URL sneaks in, extract hostname
+    if "://" in s:
+        s = urlparse(s).hostname or ""
+
+    # Remove surrounding quotes/brackets leftovers
+    s = s.strip(" '\"[](){}")
+
+    # Remove trailing dot (FQDN)
+    s = s.rstrip(".")
+
+    # Optional: drop leading www.
+    if s.startswith("www."):
+        s = s[4:]
+
+    # Must contain a dot and only valid chars
+    if "." not in s:
+        return ""
+
+    if not _DOMAIN_RE.match(s):
+        return ""
+
+    return s
 
 class DomainEncoder:
     def __init__(
@@ -44,7 +73,7 @@ class DomainEncoder:
         self.device = device
 
         self.tokenizer = AutoTokenizer.from_pretrained(model_name, token=token)
-        self.model = AutoModelForSequenceClassification.from_pretrained(model_name, token=token)
+        self.model = AutoModel.from_pretrained(model_name, token=token)
         self.model.to(self.device)
         self.model.eval()
 
@@ -99,10 +128,13 @@ class LexicalClient:
 
     def score_domain(self, domain: str) -> LexicalResult:
         d = normalize_domain(domain)
+        if not d:
+            raise ValueError(f"Invalid domain after normalization: {domain!r}")
+
         embedding = self.encoder.embed_batch([d])
 
         proba = self.clf.predict_proba(embedding)[0]
-        classes = list(self.clf.classes_)
+        classes = [str(c) for c in self.clf.classes_]
         probs = {cls: float(p) for cls, p in zip(classes, proba)}
 
         pred = classes[int(np.argmax(proba))]

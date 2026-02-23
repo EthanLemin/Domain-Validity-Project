@@ -1,0 +1,19 @@
+{
+  "model_name": "amahdaouy/DomURLs_BERT",
+  "model_version": "2026-02-23T17:19:10.206210+00:00",
+  "max_length": 128,
+  "batch_size": 64,
+  "test_size": 0.2,
+  "seed": 42,
+  "accuracy": 0.9741581512982113,
+  "threshold": 0.9,
+  "roc_auc": 0.7395433207808014,
+  "pr_auc_avg_precision": 0.1624308317413919,
+  "classes": [
+    "benign",
+    "malicious"
+  ],
+  "task": "binary_domain_classification",
+  "uses": "DomURLs_BERT CLS embedding + Logistic Regression(binary)",
+  "lexical_module_path": "C:\\Users\\EthanDesktop\\Desktop\\Domain Validity Project\\src\\intelligence\\lexical.py"
+}
