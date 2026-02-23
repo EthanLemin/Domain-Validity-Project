@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Any, Optional
 
-from ..http_client import HTTPClient
+from core.http_client import HTTPClient
 
 RDAP_BASE = 'https://rdap.verisign.com/com/v1/domain/'
 

@@ -28,7 +28,7 @@ class HTTPClient:
         try:
             resp = self.session.get(
                 url, 
-                params=params
+                params=params,
                 timeout=self.timeout,
             )
             resp.raise_for_status()
