@@ -1,3 +1,4 @@
 dataset/*
 .env
 *__pycache__
+venv/*
