@@ -1,0 +1,10 @@
+[api]
+google_api      = YOUR_KEY_HERE
+huggingface_api = YOUR_TOKEN_HERE
+
+[ollama]
+model    = llama3
+base_url = http://localhost:11434
+
+[lexical]
+model_path = models/lexical/v1
