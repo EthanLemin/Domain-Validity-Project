@@ -1,4 +1,6 @@
 dataset/*
+training/*
+logs/*
 .env
 config.ini
 *__pycache__
