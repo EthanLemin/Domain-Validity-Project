@@ -7,4 +7,9 @@ model    = llama3
 base_url = http://localhost:11434
 
 [lexical]
-model_path = models/lexical/v1
+model_path = artifacts/lexical/v1
+
+[logging]
+# Log level: DEBUG, INFO, WARNING, ERROR, CRITICAL
+level = INFO
+log_dir = logs/
