@@ -4,3 +4,4 @@ logs/*
 .env
 config.ini
 *__pycache__
+venv/*
