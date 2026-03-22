@@ -35,9 +35,9 @@ class OllamaScorer:
         self,
         domain: str,
         *,
-        initial_data: Optional[dict[str, Any]] = None,
-        supplemental_data: Optional[dict[str, Any]] = None,
+        rdap_data: Optional[dict[str, Any]] = None,
         reputation_data: Optional[dict[str, Any]] = None,
+        dns_data: Optional[dict[str, Any]] = None,
         lexical_data: Optional[dict[str, Any]] = None,
     ) -> ScoringResult:
         """
@@ -48,9 +48,9 @@ class OllamaScorer:
         """
         user_prompt = build_user_prompt(
             domain,
-            initial_data=initial_data,
-            supplemental_data=supplemental_data,
+            rdap_data=rdap_data,
             reputation_data=reputation_data,
+            dns_data=dns_data,
             lexical_data=_to_dict(lexical_data),
         )
 
@@ -65,7 +65,7 @@ class OllamaScorer:
                 system=SYSTEM_PROMPT,
                 prompt=user_prompt,
                 options={
-                    "temperature": 0.1,  # low temp → deterministic scoring
+                    "temperature": 0.0,
                     "num_predict": 512,
                 },
             )

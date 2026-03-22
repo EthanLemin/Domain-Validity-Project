@@ -5,7 +5,6 @@ import re
 
 from llm.schema import ScoringResult
 
-
 def parse_response(domain: str, model: str, raw: str) -> ScoringResult:
     """
     Extract a ScoringResult from the model's raw text output.
@@ -22,50 +21,32 @@ def parse_response(domain: str, model: str, raw: str) -> ScoringResult:
         try:
             data = json.loads(json_match.group())
             score = max(0, min(100, int(data.get("score", 50))))
-            label = _normalise_label(str(data.get("label", "")), score)
+            print(f"Parsed score: {score}")
+
             explanation = str(data.get("explanation", raw.strip()))
             return ScoringResult(
                 domain=domain,
                 score=score,
-                label=label,
+                label=_label_from_score(score),
                 explanation=explanation,
                 model=model,
             )
         except (json.JSONDecodeError, ValueError):
             pass
 
-    # Fallback — raw output couldn't be parsed
     return ScoringResult(
         domain=domain,
         score=50,
-        label="Medium",
+        label=_label_from_score(50),
         explanation=f"[Parse error — raw model output]: {raw.strip()[:500]}",
         model=model,
     )
 
-
-# ---------------------------------------------------------------------------
-# Internal helpers
-# ---------------------------------------------------------------------------
-
-def _normalise_label(raw_label: str, score: int) -> str:
-    """
-    Map a raw label string to a canonical value.
-    Falls back to a score-derived label if the string is unrecognised.
-    """
-    canonical = {
-        "low": "Low",
-        "medium": "Medium",
-        "high": "High",
-        "critical": "Critical",
-    }
-    result = canonical.get(raw_label.strip().lower())
-    if result:
-        return result
-    if score < 25:
+def _label_from_score(score: int) -> str:
+    if score <= 25:
         return "Low"
-    if score < 50:
+    if score <= 50:
         return "Medium"
-    if score < 75:
+    if score <= 75:
         return "High"
     return "Critical"

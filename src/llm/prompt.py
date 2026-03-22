@@ -3,15 +3,89 @@ from __future__ import annotations
 import json
 from typing import Any, Optional
 
-from llm.rdap_extractor import (
-    dig,
-    first_event,
-    find_registrar,
-    find_nameservers,
-    find_abuse_contact,
-    find_registrant_country,
-)
+# ---------------------------------------------------------------------------
+# RDAP helpers
+# ---------------------------------------------------------------------------
 
+def _dig(obj: Any, *keys) -> Any:
+    for k in keys:
+        try:
+            obj = obj[k]
+        except (KeyError, IndexError, TypeError):
+            return None
+    return obj
+
+
+def _first_event(rdap: dict, event_action: str) -> str:
+    for event in rdap.get("events") or []:
+        if event.get("eventAction", "").lower() == event_action.lower():
+            return event.get("eventDate", "unknown")
+    return "unknown"
+
+
+def _find_registrar(rdap: dict) -> str:
+    for entity in rdap.get("entities") or []:
+        if "registrar" in (entity.get("roles") or []):
+            name = _dig(entity, "vcardArray", 1, 1, 3)
+            if name:
+                return str(name)
+    return "unknown"
+
+
+def _find_nameservers(rdap: dict) -> str:
+    return ", ".join(
+        ns.get("ldhName", "") for ns in (rdap.get("nameservers") or [])
+    ) or "unknown"
+
+
+def _find_abuse_contact(data: dict) -> str:
+    def _search(entities: list) -> Optional[str]:
+        for entity in entities:
+            if "abuse" in (entity.get("roles") or []):
+                for field in (_dig(entity, "vcardArray", 1) or []):
+                    if not isinstance(field, list):
+                        continue
+                    if field[0] in ("email", "contact-uri"):
+                        return field[3] if len(field) > 3 else None
+            result = _search(entity.get("entities") or [])
+            if result:
+                return result
+        return None
+    return _search(data.get("entities") or []) or "unknown"
+
+
+def _find_registrant_country(data: dict) -> str:
+    for entity in data.get("entities") or []:
+        if "registrant" not in (entity.get("roles") or []):
+            continue
+        for field in (_dig(entity, "vcardArray", 1) or []):
+            if not isinstance(field, list) or field[0] != "adr":
+                continue
+            params = field[1] if len(field) > 1 and isinstance(field[1], dict) else {}
+            if params.get("cc"):
+                return params["cc"]
+            adr_val = field[3] if len(field) > 3 else None
+            if isinstance(adr_val, list) and adr_val:
+                country = str(adr_val[-1]).strip()
+                if country:
+                    return country
+    return "unknown"
+
+
+# ---------------------------------------------------------------------------
+# DNS helpers
+# ---------------------------------------------------------------------------
+
+def _dns_records(dns_data: dict, record_type: str) -> str:
+    entry = dns_data.get(record_type)
+    if not entry or not entry.get("records"):
+        return "none"
+    return ", ".join(entry["records"])
+
+
+# ---------------------------------------------------------------------------
+# System prompt
+# ---------------------------------------------------------------------------
 SYSTEM_PROMPT = """You are a domain threat-intelligence analyst. \
 Your job is to evaluate the risk of a given domain based on structured \
 intelligence data and return a concise, evidence-based risk assessment.
@@ -21,7 +95,6 @@ no explanation outside the JSON object. The schema is:
 
 {
   "score": <integer 0-100>,
-  "label": "<Low|Medium|High|Critical>",
   "explanation": "<2-4 sentence summary of key risk factors and reasoning>"
 }
 
@@ -29,46 +102,46 @@ Scoring guidance:
   0–24   → Low       (no significant threat signals)
   25–49  → Medium    (some suspicious signals, further monitoring warranted)
   50–74  → High      (multiple threat signals, treat with caution)
-  75–100 → Critical  (active threats or strong malicious indicators)"""
+  75–100 → Critical  (active threats or strong malicious indicators)
 
+Scoring rules:
+  - A well-established domain with a reputable registrar and clean reputation should score 5–15.
+  - A new domain with no reputation data but no active threats should score 20–35.
+  - A domain with suspicious signals but no confirmed threats should score 40–60.
+  - A domain with active threat matches or strong malicious indicators should score 75–100.
+  - Do NOT return 0 or 1 unless you have extremely high confidence the domain is completely benign.
+  - The score must reflect the explanation — if the explanation says low risk, the score must be in the 0–24 range."""
 
-# Prompts are assembled from multiple intelligence sources, so the user prompt is built dynamically per request.
+# ---------------------------------------------------------------------------
+# Prompt builder
+# ---------------------------------------------------------------------------
+
 def build_user_prompt(
     domain: str,
     *,
-    initial_data: Optional[dict[str, Any]] = None,
-    supplemental_data: Optional[dict[str, Any]] = None,
+    rdap_data: Optional[list[dict[str, Any]]] = None,
     reputation_data: Optional[dict[str, Any]] = None,
+    dns_data: Optional[dict[str, Any]] = None,
     lexical_data: Optional[dict[str, Any]] = None,
 ) -> str:
-    """
-    Assemble the per-request user prompt from all available intelligence sources.
-    Each section is included only when its data is present.
-    """
     sections: list[str] = []
 
-    # WHOIS/RDAP data from the initial query (dig)
-    if initial_data:
+    if rdap_data and len(rdap_data) > 0:
+        initial      = rdap_data[0]
+        supplemental = rdap_data[1] if len(rdap_data) > 1 else {}
         sections.append(
             "## WHOIS / RDAP\n"
-            f"- Registrar    : {find_registrar(initial_data)}\n"
-            f"- Registered   : {first_event(initial_data, 'registration')}\n"
-            f"- Expires      : {first_event(initial_data, 'expiration')}\n"
-            f"- Last updated : {first_event(initial_data, 'last changed')}\n"
-            f"- Status flags : {', '.join(initial_data.get('status') or []) or 'unknown'}\n"
-            f"- Nameservers  : {find_nameservers(initial_data)}"
+            f"- Registrar          : {_find_registrar(initial)}\n"
+            f"- Registered         : {_first_event(initial, 'registration')}\n"
+            f"- Expires            : {_first_event(initial, 'expiration')}\n"
+            f"- Last updated       : {_first_event(initial, 'last changed')}\n"
+            f"- Status flags       : {', '.join(initial.get('status') or []) or 'unknown'}\n"
+            f"- Nameservers        : {_find_nameservers(initial)}\n"
+            f"- Registrant country : {_find_registrant_country(supplemental)}\n"
+            f"- Abuse contact      : {_find_abuse_contact(supplemental)}"
         )
 
-    # Supplemental RDAP data (e.g. from additional queries or enriched sources)
-    if supplemental_data:
-        sections.append(
-            "## Supplemental RDAP\n"
-            f"- Registrant country : {find_registrant_country(supplemental_data)}\n"
-            f"- Abuse contact      : {find_abuse_contact(supplemental_data)}"
-        )
-
-    # Reputation data (Google Safe Browsing)
-    if reputation_data is not None:
+    if reputation_data:
         matches = reputation_data.get("matches") or []
         if matches:
             threat_types = ", ".join(m.get("threatType", "UNKNOWN") for m in matches)
@@ -83,14 +156,26 @@ def build_user_prompt(
                 "- No active threat matches found."
             )
 
-    # --- Lexical ML ---
+    if dns_data:
+        sections.append(
+            "## DNS\n"
+            f"- A     : {_dns_records(dns_data, 'A')}\n"
+            f"- AAAA  : {_dns_records(dns_data, 'AAAA')}\n"
+            f"- CNAME : {_dns_records(dns_data, 'CNAME')}\n"
+            f"- MX    : {_dns_records(dns_data, 'MX')}\n"
+            f"- NS    : {_dns_records(dns_data, 'NS')}\n"
+            f"- TXT   : {_dns_records(dns_data, 'TXT')}\n"
+            f"- SOA   : {_dns_records(dns_data, 'SOA')}"
+        )
+
     if lexical_data:
         risk_score = lexical_data.get("risk_score", "N/A")
         risk_fmt = f"{risk_score:.4f}" if isinstance(risk_score, float) else str(risk_score)
         sections.append(
             "## Lexical ML Analysis\n"
             f"- Predicted label : {lexical_data.get('predicted_label', 'unknown')}\n"
-            f"- Risk score      : {risk_fmt}  (0=benign, 1=malicious)\n"
+            f"- Maliciousness probability : {risk_fmt}  (0.0=benign, 1.0=malicious)\n"
+            f"- Note: scores near 0.5 are inconclusive and should not be treated as strong signals\n"
             f"- Probabilities   : {json.dumps(lexical_data.get('probabilities', {}))}\n"
             f"- Model           : {lexical_data.get('model_name', 'unknown')} "
             f"v{lexical_data.get('model_version', 'unknown')}"
