@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from typing import Any, Dict, Optional
 from dataclasses import dataclass
 from transformers import AutoTokenizer, AutoModel
