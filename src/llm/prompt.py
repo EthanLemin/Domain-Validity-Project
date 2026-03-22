@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from typing import Any, Optional
+from core.sanitize import sanitize_dict, sanitize_list
 
 # ---------------------------------------------------------------------------
 # RDAP helpers
@@ -59,7 +60,9 @@ def _find_registrant_country(data: dict) -> str:
         if "registrant" not in (entity.get("roles") or []):
             continue
         for field in (_dig(entity, "vcardArray", 1) or []):
-            if not isinstance(field, list) or field[0] != "adr":
+            if not isinstance(field, list) or len(field) == 0:
+                continue
+            if field[0] != "adr":
                 continue
             params = field[1] if len(field) > 1 and isinstance(field[1], dict) else {}
             if params.get("cc"):
@@ -126,19 +129,25 @@ def build_user_prompt(
 ) -> str:
     sections: list[str] = []
 
+    rdap_data       = [sanitize_dict(d) for d in rdap_data] if rdap_data else None
+    reputation_data = sanitize_dict(reputation_data) if reputation_data else None
+    dns_data        = sanitize_dict(dns_data) if dns_data else None
+    lexical_data    = sanitize_dict(lexical_data) if lexical_data else None
+
+    if not rdap_data and not reputation_data and not dns_data and not lexical_data:
+        return None
+
     if rdap_data and len(rdap_data) > 0:
-        initial      = rdap_data[0]
-        supplemental = rdap_data[1] if len(rdap_data) > 1 else {}
         sections.append(
             "## WHOIS / RDAP\n"
-            f"- Registrar          : {_find_registrar(initial)}\n"
-            f"- Registered         : {_first_event(initial, 'registration')}\n"
-            f"- Expires            : {_first_event(initial, 'expiration')}\n"
-            f"- Last updated       : {_first_event(initial, 'last changed')}\n"
-            f"- Status flags       : {', '.join(initial.get('status') or []) or 'unknown'}\n"
-            f"- Nameservers        : {_find_nameservers(initial)}\n"
-            f"- Registrant country : {_find_registrant_country(supplemental)}\n"
-            f"- Abuse contact      : {_find_abuse_contact(supplemental)}"
+            f"- Registrar          : {_find_registrar(rdap_data[0])}\n"
+            f"- Registered         : {_first_event(rdap_data[0], 'registration')}\n"
+            f"- Expires            : {_first_event(rdap_data[0], 'expiration')}\n"
+            f"- Last updated       : {_first_event(rdap_data[0], 'last changed')}\n"
+            f"- Status flags       : {', '.join(rdap_data[0].get('status') or []) or 'unknown'}\n"
+            f"- Nameservers        : {_find_nameservers(rdap_data[0])}\n"
+            f"- Registrant country : {_find_registrant_country(rdap_data[1])}\n"
+            f"- Abuse contact      : {_find_abuse_contact(rdap_data[1])}"
         )
 
     if reputation_data:
