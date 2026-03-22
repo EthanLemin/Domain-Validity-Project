@@ -2,6 +2,8 @@ from __future__ import annotations
 from typing import Any, Optional
 import httpx
 import logging
+import asyncio
+import time
 
 class HTTPClient:
     def __init__(
@@ -9,11 +11,28 @@ class HTTPClient:
         logger: logging.Logger,
         *,
         timeout: float = 10.0,
+        rate_limit: int = 10,       # max requests per second
+        max_concurrent: int = 5,    # max simultaneous requests
     ):
         self.logger = logger
         self.timeout = timeout
         self.session = httpx.AsyncClient()
-        logger.info("HTTP Client initialized.")
+        self._semaphore = asyncio.Semaphore(max_concurrent)
+        self._rate_limit = rate_limit
+        self._min_interval = 1.0 / rate_limit
+        self._last_request_time = 0.0
+        self._lock = asyncio.Lock()
+        logger.info(f"HTTP Client initialized — rate limit: {rate_limit} req/s, max concurrent: {max_concurrent}.")
+
+    async def _acquire(self) -> None:
+        """Enforce rate limit and concurrency limit before each request."""
+        async with self._lock:
+            now = time.monotonic()
+            elapsed = now - self._last_request_time
+            wait = self._min_interval - elapsed
+            if wait > 0:
+                await asyncio.sleep(wait)
+            self._last_request_time = time.monotonic()
 
     async def get_json(
         self,
