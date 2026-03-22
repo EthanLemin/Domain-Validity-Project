@@ -27,9 +27,10 @@ class OllamaScorer:
         self,
         model: str = "llama3",
         base_url: str = DEFAULT_BASE_URL,
+        timeout: Optional[float] = None,
     ) -> None:
         self.model = model
-        self.client = ollama.Client(host=base_url)
+        self.client = ollama.Client(host=base_url, timeout=timeout)
 
     def score(
         self,
@@ -54,6 +55,10 @@ class OllamaScorer:
             lexical_data=_to_dict(lexical_data),
         )
 
+        if not user_prompt:
+            raise ValueError("No intelligence data provided to build the user prompt.")
+            return None
+
         raw = self._generate(user_prompt)
         return parse_response(domain, self.model, raw)
 
@@ -73,6 +78,10 @@ class OllamaScorer:
         except ollama.ResponseError as e:
             raise RuntimeError(
                 f"Ollama model error (model='{self.model}'): {e.error}"
+            ) from e
+        except TimeoutError as e:
+            raise RuntimeError(
+                f"Ollama request timed out after {self.timeout}s"
             ) from e
         except Exception as e:
             raise RuntimeError(f"Ollama request failed: {e}") from e
