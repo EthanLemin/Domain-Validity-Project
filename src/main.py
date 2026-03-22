@@ -1,5 +1,6 @@
 from core.logger import Logger
 from core.http_client import HTTPClient
+from core.sanitize import validate_domain
 from services.rdap import RDAPClient
 from services.reputation import ReputationClient
 from services.lexical import LexicalClient, DomainEncoder
@@ -22,6 +23,12 @@ async def run_pipeline(
 ) -> None:
     logger.info(f"Starting risk assessment for: {domain}")
 
+    try:
+        validate_domain(domain)
+    except ValueError as e:
+        logger.error(f"Domain validation failed: {e}")
+        return
+
     # Fire all 3 services concurrently
     rdap_data, reputation_data, dns_data = await asyncio.gather(
         rdap_client.collect(domain),
@@ -37,13 +44,17 @@ async def run_pipeline(
     )
 
     logger.info("Sending data to Ollama for risk scoring...")
-    result = ollama_scorer.score(
-        domain,
-        rdap_data=rdap_data,
-        reputation_data=reputation_data,
-        dns_data=dns_data,
-        lexical_data=lexical_result,
-    )
+    try:
+        result = ollama_scorer.score(
+            domain,
+            rdap_data=rdap_data,
+            reputation_data=reputation_data,
+            dns_data=dns_data,
+            lexical_data=lexical_result,
+        )
+    except ValueError as e:
+        logger.error(f"LLM scoring failed: {e}")
+        return
 
     print(result)
 
@@ -70,6 +81,8 @@ async def main() -> None:
     http_client = HTTPClient(
         logger=logger.get_child("HTTP"),
         timeout=10.0,
+        rate_limit=10,
+        max_concurrent=5,
     )
 
     rdap_client = RDAPClient(
@@ -107,6 +120,7 @@ async def main() -> None:
     ollama_scorer = OllamaScorer(
         model=config.get("ollama", "model"),
         base_url=config.get("ollama", "base_url"),
+        timeout=float(config.get("ollama", "timeout", fallback="20.0")),
     )
     logger.info("LLM Risk Scorer initialized.")
 
