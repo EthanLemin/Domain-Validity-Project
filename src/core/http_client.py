@@ -1,63 +1,56 @@
 from __future__ import annotations
 from typing import Any, Optional
-import requests
+import httpx
 import logging
 
-"""
-HTTPClient is a simple wrapper around requests.Session to provide a convenient interface
-for making HTTP GET requests and parsing JSON responses. It includes error handling to 
-manage request exceptions gracefully.
-Example usage:
-    client = HTTPClient(timeout=5.0, headers={'User-Agent': 'MyApp/1.0'})
-    data = client.get_json('https://api.example.com/data')
-    if data:
-        print(data)
-"""
 class HTTPClient:
     def __init__(
-        self, 
+        self,
         logger: logging.Logger,
-        *, 
-        timeout: float = 10.0, 
-        headers: Optional[dict[str, str]] = None
+        *,
+        timeout: float = 10.0,
     ):
         self.logger = logger
         self.timeout = timeout
-        self.session = requests.Session()
-        if headers:
-            self.session.headers.update(headers)
+        self.session = httpx.AsyncClient()
+        logger.info("HTTP Client initialized.")
 
-        logger.info(f"HTTPClient initialized with timeout={timeout} and headers={headers}")
-
-    def get_json(
+    async def get_json(
         self,
         url: str,
         *,
-        params: Optional[dict[str, str]] = None
+        params: Optional[dict[str, str]] = None,
+        headers: Optional[dict[str, str]] = None
     ) -> Optional[dict[str, Any]]:
-        self.logger.debug(f"GET {url}")
         try:
-            resp = self.session.get(url, params=params, timeout=self.timeout)
+            resp = await self.session.get(url, params=params, headers=headers, timeout=self.timeout)
             resp.raise_for_status()
-            self.logger.debug(f"GET {url} — {resp.status_code}")
             return resp.json()
-        except requests.RequestException as e:
-            self.logger.error(f"GET {url} failed: {e}")
+        except httpx.HTTPStatusError as e:
+            self.logger.info(f"GET failed with status {e.response.status_code}: {e}")
+            return None
+        except httpx.RequestError as e:
+            self.logger.info(f"GET request error: {e}")
             return None
 
-    def post_json(
+    async def post_json(
         self,
         url: str,
         *,
         json: Optional[dict[str, Any]] = None,
-        params: Optional[dict[str, str]] = None
+        params: Optional[dict[str, str]] = None,
+        headers: Optional[dict[str, str]] = None
     ) -> Optional[dict[str, Any]]:
-        self.logger.debug(f"POST {url}")
         try:
-            resp = self.session.post(url, json=json, params=params, timeout=self.timeout)
+            resp = await self.session.post(url, json=json, params=params, headers=headers, timeout=self.timeout)
             resp.raise_for_status()
-            self.logger.debug(f"POST {url} — {resp.status_code}")
             return resp.json()
-        except requests.RequestException as e:
-            self.logger.error(f"POST {url} failed: {e}")
+        except httpx.HTTPStatusError as e:
+            self.logger.error(f"POST failed with status {e.response.status_code}: {e}")
             return None
+        except httpx.RequestError as e:
+            self.logger.error(f"POST request error: {e}")
+            return None
+
+    async def close(self):
+        await self.session.aclose()
