@@ -3,14 +3,14 @@ google_api      = YOUR_KEY_HERE
 huggingface_api = YOUR_TOKEN_HERE
 
 [ollama]
-model    = llama3
-base_url = http://localhost:11434
-timeout = 20.0
+model           = llama3
+base_url        = http://localhost:11434
+timeout         = 20.0
 
 [lexical]
-model_path = artifacts/lexical/v1
+model_path      = artifacts/lexical/v1
 
 [logging]
 # Log level: DEBUG, INFO, WARNING, ERROR, CRITICAL
-level = INFO
-log_dir = logs/
+level           = INFO
+log_dir         = logs/
