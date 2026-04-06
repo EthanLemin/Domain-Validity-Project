@@ -17,7 +17,8 @@ PAYLOAD_TEMPLATE = {
             "MALWARE",
             "SOCIAL_ENGINEERING",
             "UNWANTED_SOFTWARE",
-            "POTENTIALLY_HARMFUL_APPLICATION"
+            "POTENTIALLY_HARMFUL_APPLICATION",
+            "THREAT_TYPE_UNSPECIFIED"
         ],
         "platformTypes": ["ANY_PLATFORM"],
         "threatEntryTypes": ["URL"],
@@ -39,6 +40,8 @@ class ReputationClient:
 
     async def collect(self, domain: str) -> Optional[dict[str, Any]]:
         self.logger.info(f"Fetching reputation data for: {domain}")
+
+        domain = f"https://{domain}"
 
         url = f"{REPUTATION_BASE}?key={self.api_key}"
 
