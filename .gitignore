@@ -1,7 +1,10 @@
 dataset/*
 training/*
 logs/*
+venv/*
+articfacts/cache/*
+
 .env
 config.ini
+
 *__pycache__
-venv/*
