@@ -21,7 +21,6 @@ def parse_response(domain: str, model: str, raw: str) -> ScoringResult:
         try:
             data = json.loads(json_match.group())
             score = max(0, min(100, int(data.get("score", 50))))
-            print(f"Parsed score: {score}")
 
             explanation = str(data.get("explanation", raw.strip()))
             return ScoringResult(
