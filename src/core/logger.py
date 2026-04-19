@@ -70,3 +70,7 @@ class Logger:
 
     def exception(self, msg: str, *args, **kwargs) -> None:
         self._logger.exception(msg, *args, **kwargs)
+
+    @property
+    def underlying(self) -> logging.Logger:
+        return self._logger
