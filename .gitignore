@@ -2,7 +2,7 @@ dataset/*
 training/*
 logs/*
 venv/*
-articfacts/cache/*
+artifacts/cache/*
 
 .env
 config.ini
