@@ -16,4 +16,4 @@ class AnalyzeResponse(BaseModel):
     domain: str
     score: float
     label: str
-    explaination: str
+    explanation: str
