@@ -3,14 +3,27 @@ google_api      = YOUR_KEY_HERE
 huggingface_api = YOUR_TOKEN_HERE
 
 [ollama]
-model    = llama3
-base_url = http://localhost:11434
-timeout = 20.0
+model           = llama3
+base_url        = http://ollama:11434
+timeout         = 120.0
 
 [lexical]
-model_path = artifacts/lexical/v1
+model_path      = artifacts/lexical/v1
+
+[popularity]
+cache_path      = artifacts/cache
+max_age_days    = 7
 
 [logging]
 # Log level: DEBUG, INFO, WARNING, ERROR, CRITICAL
-level = INFO
-log_dir = logs/
+level           = INFO
+log_dir         = logs/
+
+[caching]
+cache_path      = artifacts/cache
+
+# TTL is in seconds
+TTL_LEXICAL     = 2592000
+TTL_RDAP        = 604800
+TTL_REPUTATION  = 86400
+TTL_DNS         = 3600

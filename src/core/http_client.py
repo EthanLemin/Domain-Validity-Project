@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from typing import Any, Optional
 import httpx
 import logging
@@ -24,6 +25,7 @@ class HTTPClient:
         self._lock = asyncio.Lock()
         logger.info(f"HTTP Client initialized — rate limit: {rate_limit} req/s, max concurrent: {max_concurrent}.")
 
+
     async def _acquire(self) -> None:
         """Enforce rate limit and concurrency limit before each request."""
         async with self._lock:
@@ -33,6 +35,33 @@ class HTTPClient:
             if wait > 0:
                 await asyncio.sleep(wait)
             self._last_request_time = time.monotonic()
+
+
+    async def get_bytes(
+        self,
+        url: str,
+        *,
+        headers: Optional[dict[str, str]] = None,
+        timeout: Optional[float] = None,
+    ) -> Optional[bytes]:
+        await self._acquire()
+        async with self._semaphore:
+            try:
+                resp = await self.session.get(
+                    url,
+                    headers=headers,
+                    timeout=timeout or self.timeout,
+                    follow_redirects=True,
+                )
+                resp.raise_for_status()
+                return resp.content
+            except httpx.HTTPStatusError as e:
+                self.logger.error(f"GET (bytes) failed with status {e.response.status_code}: {e}")
+                return None
+            except httpx.RequestError as e:
+                self.logger.error(f"GET (bytes) request error: {e}")
+                return None
+
 
     async def get_json(
         self,
@@ -52,6 +81,7 @@ class HTTPClient:
             self.logger.info(f"GET request error: {e}")
             return None
 
+
     async def post_json(
         self,
         url: str,
@@ -70,6 +100,7 @@ class HTTPClient:
         except httpx.RequestError as e:
             self.logger.error(f"POST request error: {e}")
             return None
+
 
     async def close(self):
         await self.session.aclose()
