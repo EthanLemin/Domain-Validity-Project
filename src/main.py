@@ -257,7 +257,7 @@ API endpoint for analyzing domain risk. It performs the following steps:
 5. Returns a JSON response with the analysis results, including the domain, risk score, label, and explanation.
 """
 @app.post("/analyze", response_model=AnalyzeResponse)
-# @limiter.limit("5/minute") # Example rate limit: 5 requests per minute per IP
+@limiter.limit("5/minute") # Example rate limit: 5 requests per minute per IP
 async def analyze(request: Request, req: AnalyzeRequest):
     try:
         result = await asyncio.wait_for(
