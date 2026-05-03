@@ -2,7 +2,7 @@ fastapi==0.136.0
 httpx==0.28.1
 joblib==1.5.3
 numpy==2.4.4
-ollama==0.6.1
+ollama==0.6.2
 pandas==3.0.2
 pydantic==2.13.2
 pytest==9.0.2
