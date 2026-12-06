@@ -1,4 +1,4 @@
-# Domain Risk API
+# Domarbiter
 
 A locally hosted, API-driven pipeline that assesses domain risk by correlating registration data, reputation feeds, and machine learning to produce a scored verdict - without sending data to external services.
 
@@ -10,7 +10,7 @@ A locally hosted, API-driven pipeline that assesses domain risk by correlating r
 - **Local LLM Scoring** — synthesizes all signals into a 0–100 risk score via a locally hosted Ollama model
 - **Tranco Pre-filter** — skips LLM inference for known legitimate domains using the [Tranco Top-1M list](https://tranco-list.eu/top-1m.csv.zip)
 - **REST API** — exposes the pipeline for integration with SOC tools, SIEM platforms, and network defense systems
-- **Privacy-first** — no data leaves the host machine
+- **Privacy-first** — all AI and model inference runs locally; only the queried domain is sent to reputation and registration lookups.
 - **Async pipeline** — multiple domain requests processed concurrently
 
 ## Requirements
